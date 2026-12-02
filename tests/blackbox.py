@@ -1,0 +1,34 @@
+# Copyright (c) 2026 Jung Ye Lim. All rights reserved.
+"""Independent process-level contract verification, no runner imports."""
+import csv, io, json, shutil, subprocess, sys, tempfile, zipfile
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+count=0
+def check(ok):
+    global count
+    count+=1
+    if not ok: raise AssertionError('blackbox assertion '+str(count))
+def put_cases(root):
+    cols=['TC_ID','FEATURE_ID','REQUIREMENT_ID','AREA','SECTION','EXPECTED_RESULT','CODE_FILE','FUNCTION']
+    row=['BOX-001','BOX','REQ-BOX','01_unit_integration','contract','A/B receipt and history gate','UNKNOWN','UNKNOWN']
+    (root/'qa/input').mkdir(parents=True); out=io.StringIO(); w=csv.writer(out,delimiter='\t'); w.writerow(cols); w.writerow(row); (root/'qa/input/testcases.tsv').write_text(out.getvalue()); (root/'qa/input/risks.tsv').write_text('RISK_ID\tSEVERITY\tSTATUS\n'); (root/'qa/config').mkdir()
+def run(root): return subprocess.run([sys.executable,str(ROOT/'qa/scripts/run.py'),'--root',str(root)],capture_output=True,text=True)
+def spec(value,ind): return {'tool':'process-contract','independence':ind,'argv':['{python}','-c','print('+repr(json.dumps(value))+')']}
+try:
+    with tempfile.TemporaryDirectory() as d:
+        root=Path(d); put_cases(root); mapping=root/'qa/config/test_map.json'; mapping.write_text('{}'); p=run(root)
+        check(p.returncode==1); check(json.loads((root/'qa/latest.json').read_text())['results'][0]['FINAL_STATUS']=='NOT_RUN')
+        a=spec({'assertions':1,'passed':True},'internal'); b=spec({'assertions':2,'passed':True},'external'); mapping.write_text(json.dumps({'BOX-001':{'A':a,'B':b}})); check(run(root).returncode==0)
+        hist=root/'qa/history/execution_log.tsv'; first=hist.read_text(); check(len(list(csv.DictReader(io.StringIO(first),delimiter='\t')))==2)
+        mapping.write_text(json.dumps({'BOX-001':{'A':a,'B':a}})); check(run(root).returncode==1); check(hist.read_text().startswith(first))
+        mapping.write_text(json.dumps({'BOX-001':{'A':a,'B':b}})); (root/'qa/input/risks.tsv').write_text('RISK_ID\tSEVERITY\tSTATUS\nR-1\tHIGH\tOPEN\n'); check(run(root).returncode==1)
+        with zipfile.ZipFile(root/'qa/master_test_sheet.xlsx') as z: check('xl/workbook.xml' in z.namelist())
+        (root/'qa/input/risks.tsv').write_text('RISK_ID\tSEVERITY\tSTATUS\n'); fail=spec({'assertions':1,'passed':False},'negative'); mapping.write_text(json.dumps({'BOX-001':{'A':fail}})); check(run(root).returncode==1); check(json.loads((root/'qa/latest.json').read_text())['results'][0]['FINAL_STATUS']=='FAIL')
+        # Installer: preserves host files and does not create false PASS cases.
+        target=root/'target'; subprocess.run(['git','init','-q',str(target)],check=True); (target/'LICENSE').write_text('HOST LICENSE'); (target/'AGENTS.md').write_text('HOST RULES\n')
+        p=subprocess.run([sys.executable,str(ROOT/'setup.py'),'--target',str(target)],capture_output=True,text=True); check(p.returncode==0); check((target/'LICENSE').read_text()=='HOST LICENSE'); check((target/'AGENTS.md').read_text().startswith('HOST RULES'))
+        check(subprocess.run(['sh',str(target/'.git/hooks/pre-commit')],cwd=target,capture_output=True).returncode!=0)
+        check((target/'.agents/skills/jyl-qas/SKILL.md').exists())
+    print(json.dumps({'assertions':count,'passed':True}))
+except Exception:
+    print(json.dumps({'assertions':max(count,1),'passed':False})); raise

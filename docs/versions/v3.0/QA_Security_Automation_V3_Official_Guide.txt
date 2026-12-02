@@ -1,0 +1,386 @@
+바이브 코딩 QA·Security 자동화 설계 가이드 V3.0
+공식문서 기반 설계 근거 · 세부 테스트케이스 분해 · 이중 검증 · 신규 기능 자동 TC 등록
+작성 기준: 2026-11-03 (Asia/Seoul)
+이 문서는 ISTQB·OWASP·도구별 공식문서를 참고하여 프로젝트에 맞게 설계한 운영 정책이다. 4개 영역, 모든 필수 TC의 이중 검증, 5개 보고 파일, 영
+어 파일명은 외부 표준이 강제하는 규칙이 아니라 이 프로젝트에서 선택한 관리 기준이다.
+1. 기존 V2.5로 테스트가 충분히 쪼개지지 않은 이유
+영역명과 보고 파일은 정해져 있지만 하나의 기능을 어떤 입력·분기·예외·데이터 변화로 분해하는지 빠져 있었다.
+TC만 작성해도 실행 명령과 연결되지 않으면 실제 QA를 수행할 수 없다.
+“최소 2개 도구”만 지정하면 같은 동작을 두 번 확인하거나 전혀 다른 검사를 같은 PASS로 합치는 위험이 있다.
+모든 수정에서 AI가 전체 코드를 읽게 하면 비용이 커진다. 단순 실행·판정·기록은 스크립트로 고정해야 한다.
+따라서 요구사항/코드 → 기능 분해 → 원자적 TC → 1·2차 실행 명령 연결 → 증거 수집 → 판정 → 기록 → 회귀 검사가 하나로 연결되어야 한다.
+2. 네 가지 테스트 영역으로 나누는 이유
+영역
+검증하는 결함의 예
+공식문서와의 연결
+01_unit_integration
+함수 분기 오류, 실제 PostgreSQL 연결 실패, 트랜잭션 오류
+ISTQB의 테스트 수준·기법, pytest 파라미터화,
+Testcontainers 통합 테스트
+02_web_api
+버튼은 눌리지만 결과가 안 나옴, API 400/403/500 처리 오
+류
+Playwright의 assertion, Schemathesis의 명세 기반 경계·예
+외 검사
+03_security_quality
+SQL 인젝션 위험 패턴, 인가 누락, 민감정보 기록
+OWASP ASVS/WSTG, CodeQL·Semgrep 정적 분석
+04_infra_deploy
+컨테이너는 실행 중이지만 서버 요청 실패, DB readiness 문
+제
+Docker Compose의 service_healthy, HTTP 스모크 검
+증, k6 threshold
+네 영역은 서로 보완적이다. 예를 들어 Docker의 컨테이너 상태가 Up이라도 실제 로그인 API가 정상이라는 증거는 아니다. Docker 문서도 컨테이너의 
+running과 서비스의 ready를 구별한다.
+3. 세부 TC를 만드는 공식적 방법
+ISTQB CTFL 4.0.1은 동등 분할(Equivalence Partitioning), 경계값 분석(Boundary Value Analysis), 결정 테이블(Decision Table), 상태 전이(State
+Transition), 분기 커버리지 등 테스트 설계 기법을 설명한다. 이를 기능별 체크리스트로 변환한다.
+예: 로그인 기능의 분해(시스템 정책에 맞춰 기대 결과 확인 필요)
+TC ID
+시나리오
+1차 예
+2차 예
+AUTH-001
+올바른 계정·비밀번호로 로그인
+JUnit/pytest 서비스 테스트
+Playwright 정상 로그인 흐름
+AUTH-002
+비밀번호 오류
+서비스 실패 분기 검사
+Playwright 오류 표시 검사
+AUTH-003
+이메일 값 누락
+유효성 검증 단위 테스트
+API 4xx 응답 확인
+AUTH-004
+이메일 빈 문자열·공백
+입력값별 파라미터 테스트
+API 요청 실패 검증
+AUTH-005
+길이 제한의 경계값
+최소/최대±1 테스트
+API 스키마 경계 검사
+AUTH-006
+로그인하지 않은 접근
+인증 미들웨어 테스트
+API 401/403 검증
+AUTH-007
+다른 사용자 자원 접근
+인가 서비스 단위 테스트
+별도 계정 API 호출
+AUTH-008
+DB 연결 단절
+실패·재시도 서비스 테스트
+격리 DB 컨테이너 장애 시험
+AUTH-009
+로그인 성공 뒤 DB 상태
+통합 테스트
+독립 SQL 조회 또는 후속 API
+AUTH-010
+로그인 UI 전환 후 상태
+컴포넌트 테스트
+Playwright URL·DOM 검증
+이 예시는 어떤 한 도구가 모든 TC를 담당한다는 뜻이 아니다. TC별 검증 목적과 예상 결과를 독립적으로 정의하고 실제 실행 가능한 두 경로를 선택해야 한다.
+• 
+• 
+• 
+• 
+QA / SECURITY V3.0
+1 / 7
+
+4. 이중 검증을 반드시 구분해야 하는 이유
+두 검증은 같은 명령을 반복하는 것이 아니라 서로 다른 실패 가능성을 확인해야 한다.
+1차: 내부 함수·서비스 결과, DB 데이터 변화 등 구현 계층 확인
+2차: HTTP 요청/브라우저 사용자 흐름/실제 환경 등 외부 관찰 결과 확인
+보안 영역: CodeQL과 Semgrep의 정적 분석 결과를 별도로 보관하되, 두 도구가 모두 깨끗해도 보안이 완벽하게 입증된 것은 아니다.
+인프라 영역: Docker Compose 준비 상태와 실제 HTTP 요청을 분리한다. 성능 목표가 있다면 k6 threshold를 추가한다.
+도구 특성상 둘 다 적절하지 않거나 두 번째 검사를 수행할 수 없으면 억지 PASS 금지. BLOCKED/NOT_RUN과 위험 기록을 남기고 추가 구성 작업을 필요 조건으
+로 둔다.
+5. 신규 기능마다 자동 테스트를 추가하는 이유와 동작 조건
+ISTQB는 테스트를 개발 수명주기와 연결하고 회귀·유지보수 테스트를 구분한다. GitHub Actions는 push와 pull_request 같은 이벤트를 통해 테스트 워크
+플로를 실행할 수 있다. 다만 AI 지침 파일만 추가해서는 자동 트리거가 생기지 않는다.
+기능 생성 전: 변경 범위를 식별하고 기존 TC 존재 여부 확인
+기능 구현 시: 원자적 TC와 테스트 코드를 함께 추가하고 TSV·테스트 매핑에 반영
+로컬 개발 완료/변경 후: Hook 또는 watcher가 연관된 테스트만 실행
+PR·배포 전: 전체 회귀·보안·필수 인프라 검사 실행
+CI: GitHub 필수 상태 검사를 브랜치 보호에 지정하여 실패 시 병합 차단
+기록기: 두 도구 결과·증거·RUN_ID를 파일로 저장하고 요약 Excel 자동 갱신
+토큰 절약 효과: 기존 TC 실행·로그 수집·상태 판정·Excel 생성은 AI를 호출하지 않고 수행한다. AI는 새 기능 설계와 설명하기 어려운 실패에서만 사용한다.
+6. 파일 구조를 이렇게 나누는 이유
+qa/
+├── master_test_sheet.xlsx         # 전체 최신 TC 현황 (시각화)
+├── input/testcases.tsv            # 실행 기준 TC 원본
+├── config/test_map.json           # TC별 검증 명령 연결
+├── history/execution_log.tsv      # RUN_ID별 누적 실행 이력
+└── results/
+    ├── 01_unit_integration/
+    ├── 02_web_api/
+    ├── 03_security_quality/
+    └── 04_infra_deploy/
+        └── deployment/
+            └── YYYY-MM-DD/
+                ├── test_sheet.xlsx
+                ├── pass.md
+                ├── fail.md
+                ├── risk.md
+                └── results.tsv
+영어 이름: 스크립트·CI에서 경로를 안정적으로 참조하기 위한 프로젝트 규약이다. Unicode 경로가 원천적으로 불가능해서가 아니다. 한국어 본문: 사람이 실패
+원인과 수정 내역을 정확히 이해할 수 있도록 한다. TSV 원본+Excel 조회용: 사람이 Excel에서 확인하고 자동화기는 단순 TSV를 읽도록 역할을 분리한다.
+7. 실무에서 놓치기 쉬운 품질 게이트
+PASS: 실제 두 필수 경로에서 기대 결과가 모두 검증되고 원본 증거가 있어야 한다.
+FAIL: 한 경로의 필수 검사라도 실패하면 최종 PASS 불가.
+BLOCKED: DB 준비 실패 등 선행 조건 문제로 검증 불가능.
+ERROR: 도구 자체 에러 또는 로그 수집 실패.
+NOT_RUN: 매핑 없거나 실행되지 않음. PASS로 집계 금지.
+SKIPPED: 명시적 제외 사유 기록. GitHub의 상태 검사에서는 일부 skipped 결과가 병합 요건을 충족할 수 있으므로, 자체 QA 스크립트가 필수 TC 누락을
+별도 실패로 처리해야 한다.
+RISK: FAIL/PASS와 별도로 추적하는 위험. 보안 HIGH/CRITICAL 미해결이면 완료 차단.
+8. 공식문서
+ISTQB CTFL v4.0.1 — https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf
+• 
+• 
+• 
+• 
+1. 
+2. 
+3. 
+4. 
+5. 
+6. 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+1. 
+QA / SECURITY V3.0
+2 / 7
+
+OWASP ASVS — https://asvs.owasp.org/
+OWASP WSTG — https://wstg.owasp.org/
+pytest parameterization — https://docs.pytest.org/en/stable/how-to/parametrize.html
+Testcontainers — https://java.testcontainers.org/
+Playwright assertions — https://playwright.dev/docs/test-assertions
+Schemathesis — https://schemathesis.readthedocs.io/en/stable/quick-start/
+Docker Compose service readiness — https://docs.docker.com/compose/how-tos/startup-order/
+GitHub workflow triggers — https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-
+workflow
+GitHub protected branches — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-
+protected-branches/about-protected-branches
+CodeQL — https://codeql.github.com/docs/codeql-overview/about-codeql/
+Grafana k6 threshold — https://grafana.com/docs/k6/latest/using-k6/thresholds/
+2. 
+3. 
+4. 
+5. 
+6. 
+7. 
+8. 
+9. 
+10. 
+11. 
+12. 
+QA / SECURITY V3.0
+3 / 7
+
+부록: AI에 붙여 넣는 최종 지침 V3.0
+QA / SECURITY V3.0
+4 / 7
+
+바이브 코딩 QA·Security 자동화 지침 V3.0
+현재 프로젝트에 실제 동작하는 QA·Security 자동화 체계를 구축하고 AGENTS.md, qa-policy.md에 상시 적용 규칙으로 등록한다. 지원되는 AI 환경에는 공통
+SKILL.md를 연결한다. 신규 기능 개발, 수정, 유지보수, 버그 수정, 리팩터링, API·DB·UI·인프라·배포 설정 변경마다 TC 추가/갱신과 자동 검증을 수행한다. 사
+용자가 매번 QA를 요청할 필요가 없어야 한다.
+지침만 작성했다고 자동 실행되었다고 보고하지 않는다. 로컬 Hook/변경 감시와 GitHub Actions를 실제로 연결하고 작동 여부를 검증한다.
+1. 4개 QA 영역과 이중 검증 도구
+아래 네 영역을 유지한다. 해당 영역의 서로 다른 2개 도구 또는 독립된 검증 경로를 연결하고, 각 도구의 검증 목적을 구분한다.
+영역 폴더
+1차 검증
+2차 검증
+핵심 검증
+01_unit_integration
+Java: JUnit / Python: pytest / JS·TS: Vitest
+중 해당 도구
+Testcontainers 기반 DB·의존 서비스 통합
+테스트 또는 별도 API/DB 블랙박스 검증
+함수 결과, 분기, 서비스·DB 실제 연동
+02_web_api
+Playwright
+Schemathesis(OpenAPI 필요) 또는
+Postman CLI 등 독립 API 검사
+UI 사용 흐름, HTTP 상태·본문·오류·권한
+03_security_quality
+CodeQL
+Semgrep
+취약 패턴, 비밀정보·인가 누락, 정적 분석 결
+과
+04_infra_deploy
+Docker Compose 설정·상태·healthcheck
+curl 기반 외부 HTTP 스모크 테스트; 부하
+목표가 있는 경우 k6 별도 추가
+컨테이너 준비, 실제 요청 성공, 배포·성능 기
+준
+기술 스택과 적용 가능성을 확인해 해당 도구를 선택한다. 예를 들어 DB 의존성이 없는 단위 로직에 Testcontainers를 억지로 적용하지 않는다.
+도구 두 개를 이름만 실행하거나 같은 명령을 두 번 수행한 것을 교차 검증으로 인정하지 않는다.
+적용 가능한 필수 검증 경로가 하나뿐이면 이유와 대체 검증 계획을 risk.md에 남기고 최종 PASS로 처리하지 않는다.
+CodeQL·Semgrep 검사는 소스 정적 분석이며, UI·API·배포의 실제 동작 검사를 대체하지 않는다. k6 부하 검사는 스테이징 같은 격리 환경에서만 실행한
+다.
+2. 기능을 원자적 TC로 끝까지 분해
+먼저 프로젝트 파일과 실제 호출 흐름을 확인하고 요구사항 → 기능 → 화면/API → 서비스/함수 → DB/외부 의존성 → 예외/상태를 연결한 기능 목록을 생성
+·갱신한다. 전체 프로젝트를 매번 AI 문맥에 재입력하지 않고 변경된 파일과 연결된 기능부터 확인한다.
+각 기능은 해당하는 다음 조건을 서로 구분된 원자적 TC로 분해한다.
+입력: 정상값, 형식 오류, 누락, null, 빈 문자열, 공백, 잘못된 자료형, 길이 초과, 특수문자, 한글·유니코드, 중복.
+경계: 최소·최대값과 바로 안팎의 값, 0·음수·큰 수, 날짜·시간·타임존 경계(요구사항에 해당할 때).
+처리·분기: 각 if/else, 성공/실패 경로, 계산·변환, 조건 조합, 중복 요청과 멱등성.
+출력: 반환값·응답 본문·상태 코드·오류 메시지·화면 표시·정렬/검색/페이지네이션.
+상태·데이터: DB 생성·수정·삭제·조회, 트랜잭션 롤백, 재시도, 캐시, 상태 전이, 동시성.
+인증·권한: 로그인 실패, 인증 누락, 권한 없는 역할, 사용자 간 데이터 접근, 토큰·세션 만료.
+외부 장애: DB 연결 실패, 네트워크 단절, 타임아웃, 외부 API 오류, 부분 실패·복구.
+보안·운영: 입력 검증·민감정보 노출·최소 권한·비밀키·헬스체크·배포 환경 차이.
+회귀: 변경된 함수의 호출자·피호출자, 관련 UI/API, 이전에 실패했던 TC.
+필요한 항목만 적용하되 해당 항목을 제외했다면 이유를 남긴다. 근거 없는 예상값이나 정책은 추측하지 않고 RISK로 기록한다. TC 하나에는 독립적으로 PASS/
+FAIL을 판단할 수 있는 명확한 기대 결과를 둔다. 단순히 “정상 동작 확인”이라고 적는 것을 금지한다.
+각 TC 필수 항목: TC_ID, FEATURE_ID, REQUIREMENT_ID, AREA, SECTION, SCENARIO, PRECONDITION, INPUT, STEPS, EXPECTED_RESULT, TOOL_A, 
+COMMAND_A, TOOL_B, COMMAND_B, CODE_FILE, FUNCTION, RISK_LEVEL(필요 시). TC ID는 재실행해도 동일하게 유지한다.
+3. 신규 기능마다 TC를 자동 추가하는 완료 조건
+모든 개발 작업에서 다음 순서로 수행한다.
+변경 전: 요구사항·영향받는 함수·API·DB·화면을 확인하고 기존 TC와 매핑한다.
+• 
+• 
+• 
+• 
+1. 
+2. 
+3. 
+4. 
+5. 
+6. 
+7. 
+8. 
+9. 
+1. 
+QA / SECURITY V3.0
+5 / 7
+
+신규 기능: 해당 기능의 TC를 실행 이전에qa/input/testcases.tsv에 생성한다. 기존 기능 수정 시에는 기존 TC를 보존하고 필요한 TC만 추가·수정한
+다.
+코드 작성: 기능과 함께 테스트 코드·픽스처·독립 검증 명령을 작성한다.
+즉시 실행: 수정 범위의 1차·2차 검증을 각각 실제 실행하고 개별 상태·원본 로그·증거 경로를 수집한다.
+선기록: FAIL/RISK 발견 시 코드를 다시 수정하기 전에 보고서와 이력을 먼저 저장하고 사용자에게 알린다. 이후 승인된 작업 범위에서 수정한다.
+재검증: 수정한 TC와 관련 회귀 TC를 두 경로로 다시 실행한다.
+완료 확인: 새 기능에 연결된 필수 TC와 두 검증 결과가 없으면 “완료”로 보고하지 않는다.
+PR/배포 전: 전체 회귀·보안·배포 검증을 수행하며, CI 필수 검사 실패 및 미해결 HIGH/CRITICAL 위험이 있으면 병합/배포를 차단하도록 설정한다.
+4. 폴더·파일 규칙 (이름은 전부 영어)
+파일·폴더·Excel 탭·컬럼명·TC ID는 영어로, 설명·원인 분석·보고서 본문은 한국어로 쓴다. 날짜는 Asia/Seoul, YYYY-MM-DD를 사용한다.
+qa/
+├── master_test_sheet.xlsx
+├── input/
+│   └── testcases.tsv
+├── config/
+│   └── test_map.json
+├── history/
+│   └── execution_log.tsv
+└── results/
+    ├── 01_unit_integration/
+    ├── 02_web_api/
+    ├── 03_security_quality/
+    └── 04_infra_deploy/
+        └── deployment/
+            └── YYYY-MM-DD/
+                ├── test_sheet.xlsx
+                ├── pass.md
+                ├── fail.md
+                ├── risk.md
+                └── results.tsv
+정확한 결과 위치는 qa/results/{area}/{section}/{YYYY-MM-DD}/이다. 실제 관련 TC가 실행된 영역·섹션만 날짜 폴더를 만든다.
+qa/master_test_sheet.xlsx: qa 루트의 유일한 전체 현황 Excel. 전체 TC의 최신 상태·영역별·섹션별 통계를 집계한다.
+qa/input/testcases.tsv: TC 정의 원본. AI가 신규 TC를 추가하고 실행기는 이 파일을 읽는다.
+test_sheet.xlsx: 해당 영역·섹션·날짜의 상세 TC 실행 결과.
+pass.md: 검증 목적·두 도구·기대/실제 결과·증거를 간단히 기록.
+fail.md: 입력·재현 단계·오류 메시지·실패 위치·원인 후보·수정·재검증을 상세히 기록.
+risk.md: 미검증/예외 누락/잠재 보안 위험, 심각도·발생 가능성·영향·권장 조치·상태를 기록.
+results.tsv: TC별 1차·2차 결과와 최종 결과를 RUN_ID별 누적 기록.
+qa/history/execution_log.tsv: 여러 날짜와 섹션의 실행 이력을 추가 기록으로 보관.
+기존 이력은 삭제하거나 덮어쓰지 않는다. 조회용 Excel은 최신 상태로 갱신할 수 있지만 실행 이력 TSV는 append-only로 보관하고 동시 기록 시 잠금/원자적
+저장을 적용한다.
+5. 상태·증거·차단 판정
+실행 상태는 PASS / FAIL / BLOCKED / ERROR / NOT_RUN / SKIPPED로 기록하고 RISK는 실행 상태와 별개의 위험 등록부로 관리한다.
+PASS: 두 필수 경로가 각각 실행되고 모든 필수 단언(assertion)이 통과했으며 증거가 존재한다.
+FAIL: 하나 이상 필수 단언이 실제 실패. 미실행된 다른 경로도 별도 표시한다.
+BLOCKED: 선행 환경/의존성·요구사항 문제로 검증 불가.
+ERROR: 테스트 도구 실행 실패, 설정 오류 또는 결과 수집 오류.
+NOT_RUN: 테스트 코드나 실행 매핑 부재 등으로 아예 실행하지 않음.
+SKIPPED: 명시적으로 제외했고 사유와 승인 주체를 기록함. 필수 검사의 SKIPPED를 PASS로 계산하지 않는다.
+반드시 RUN_ID, TC_ID, FEATURE_ID, 시작/종료 시각(KST), TOOL_A/B, 실행 명령, 각 결과, 최종 상태, 기대/실제 결과, 로그·스크린샷·추적 경로, Git SHA, 검
+사 파일·함수·줄 번호(확인된 값만), ISSUE/RISK ID를 연결한다. 확인 불가능한 코드 위치는 UNKNOWN으로 적는다. 인증정보·토큰·개인정보를 로그에 남기지 않
+는다.
+2. 
+3. 
+4. 
+5. 
+6. 
+7. 
+8. 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+QA / SECURITY V3.0
+6 / 7
+
+6. 자동 실행과 AI 토큰 최소화
+QA Agent는 1개, 공통 QA Skill은 1개만 사용한다. 실행·판정·리포트·Excel 갱신은 결정적 스크립트로 처리한다.
+최초 설정 시 실제 명령을 확인해 test_map.json에 TC별 1차·2차 실행 명령을 연결한다. 매 실행마다 AI가 명령을 추측하지 않게 한다.
+로컬 개발 중에는 도구가 지원하는 Hook이나 변경 감시로 개발 작업 완료/파일 변경 후 관련 TC를 자동 실행한다. 과도한 중복 실행은 디바운스한다.
+GitHub Actions에서 push·pull_request 시 필수 검증을 자동 실행한다. 브랜치 보호/Ruleset의 required status checks도 별도로 설정한다.
+무거운 전체 E2E·보안·부하 검사는 PR·배포 전/정기 검사로 구분한다. 운영 DB·운영 서비스에서 파괴적·고부하 테스트를 실행하지 않는다.
+AI는 신규 기능의 TC 설계, 변경 영향 분석이 복잡할 때, 원인 불명 FAIL/RISK 분석 시에만 호출한다. 매번 전체 코드·전체 TSV를 AI 문맥에 제공하지 않는
+다.
+Hook/감시·CI 연결이 실제로 검증되지 않았으면 “매 작업 자동화 완료”라고 주장하지 않는다.
+7. 보고 및 완료 기준
+작업 종료 시 변경 기능과 신규·수정 TC 수, 영역별 실행 개수, 두 도구의 개별 상태, PASS/FAIL/BLOCKED/ERROR/NOT_RUN/SKIPPED, 미해결 RISK, 파일
+경로와 RUN_ID를 한국어로 보고한다.
+기능 완료 필수 조건: (1) 세부 TC 등록, (2) 해당 TC와 실제 테스트 코드·명령 연결, (3) 서로 다른 두 검증 경로의 실행 증거, (4) 모든 필수 검증 통과, (5) 5개
+결과 파일/전체 Excel 반영, (6) 미해결 HIGH/CRITICAL 위험 없음. 달성하지 못한 항목은 완료가 아닌 미완료로 명시한다.
+8. 근거 공식문서
+ISTQB CTFL v4.0.1: https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf
+OWASP ASVS: https://asvs.owasp.org/
+OWASP WSTG: https://wstg.owasp.org/
+pytest parameterization: https://docs.pytest.org/en/stable/how-to/parametrize.html
+Playwright assertions: https://playwright.dev/docs/test-assertions
+Docker Compose readiness: https://docs.docker.com/compose/how-tos/startup-order/
+GitHub Actions triggers: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
+GitHub protected branches: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-
+protected-branches/about-protected-branches
+k6 thresholds: https://grafana.com/docs/k6/latest/using-k6/thresholds/
+이 지침은 공식문서를 참고한 프로젝트 맞춤 운영정책이며, 네 영역의 고정 분류·두 도구 필수·파일명과 보고 형식 자체가 외부 표준의 의무 규정인 것은 아니다.
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+• 
+QA / SECURITY V3.0
+7 / 7

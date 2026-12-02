@@ -1,0 +1,2 @@
+TC_ID	FEATURE_ID	REQUIREMENT_ID	AREA	SECTION	SCENARIO	PRECONDITION	INPUT	STEPS	EXPECTED_RESULT	TOOL_A	COMMAND_A	TOOL_B	COMMAND_B	CODE_FILE	FUNCTION
+QAS-001	RUNNER	REQ-GATE-001	01_unit_integration	framework	프레임워크 판정과 설치 계약	Python 3.10+, Git	정상·실패·명령 누락·위험 fixture	단위 및 별도 프로세스 검증 실행	거짓 PASS 차단, 독립 A/B 실행, 이력 보존, 설치 및 Hook 실패 차단	unittest	python tests/test_runner.py	subprocess contract	python tests/blackbox.py	qa/scripts/run.py	run

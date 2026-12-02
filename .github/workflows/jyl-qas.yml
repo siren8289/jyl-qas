@@ -1,0 +1,30 @@
+name: JYL-QAS
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality-gate:
+    name: quality-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Execute dual verification and quality gate
+        run: python qa/scripts/run.py
+      - name: Preserve evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            qa/results/
+            qa/history/
+            qa/master_test_sheet.xlsx
+            qa/latest.json
+          retention-days: 90
+          if-no-files-found: error

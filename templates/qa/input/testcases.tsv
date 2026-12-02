@@ -1,0 +1,5 @@
+TC_ID	FEATURE_ID	REQUIREMENT_ID	AREA	SECTION	SCENARIO	PRECONDITION	INPUT	STEPS	EXPECTED_RESULT	TOOL_A	COMMAND_A	TOOL_B	COMMAND_B	CODE_FILE	FUNCTION
+PROJECT-001	CONFIGURE	REQUIRES-PROJECT-ANALYSIS	01_unit_integration	configuration	프로젝트 분석 후 실제 TC로 구체화 필요				요구사항에 따른 실제 단언과 독립 경로를 등록해야 함					UNKNOWN	UNKNOWN
+PROJECT-002	CONFIGURE	REQUIRES-PROJECT-ANALYSIS	02_web_api	configuration	프로젝트 분석 후 실제 TC로 구체화 필요				요구사항에 따른 실제 단언과 독립 경로를 등록해야 함					UNKNOWN	UNKNOWN
+PROJECT-003	CONFIGURE	REQUIRES-PROJECT-ANALYSIS	03_security_quality	configuration	프로젝트 분석 후 실제 TC로 구체화 필요				요구사항에 따른 실제 단언과 독립 경로를 등록해야 함					UNKNOWN	UNKNOWN
+PROJECT-004	CONFIGURE	REQUIRES-PROJECT-ANALYSIS	04_infra_deploy	configuration	프로젝트 분석 후 실제 TC로 구체화 필요				요구사항에 따른 실제 단언과 독립 경로를 등록해야 함					UNKNOWN	UNKNOWN

@@ -1,0 +1,21 @@
+{
+  "QAS-001": {
+    "A": {
+      "tool": "unittest",
+      "independence": "in-process status, receipt and lock assertions",
+      "argv": [
+        "{python}",
+        "tests/test_runner.py"
+      ]
+    },
+    "B": {
+      "tool": "subprocess-contract",
+      "independence": "external CLI, installer and real hook exit-code observations",
+      "argv": [
+        "{python}",
+        "tests/blackbox.py"
+      ],
+      "timeout": 120
+    }
+  }
+}

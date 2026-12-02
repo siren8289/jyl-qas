@@ -1,0 +1,47 @@
+[
+  {
+    "path": "initial-tsv/QA_Automation_Starter_20261102.zip",
+    "sha256": "7fe78ee6e778b8388d36d4328b3c3f7ad5fb0740d70f1e2793b13e2a9d335823",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "initial-tsv/SETUP_PROMPT.txt",
+    "sha256": "832eeeed16dbeb4c7bc1b0238869484e5ec7312a5722bed25e680f30c5e5c555",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v2.5/QA_Automation_V2_5_Setup_Guide_Full_Prompt_JungYeLim.pdf",
+    "sha256": "c89003e0ffd8fe52b3262076921c45b5fd4503ce559536021df779bd627d8a7c",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v2.5/QA_Automation_V2_5_Setup_Guide_Full_Prompt_JungYeLim.txt",
+    "sha256": "938118ecc9529678d118f04c0fdda537836645e36660ba55c33f1840d975189a",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v3.0/QA_Automation_Lab_Specification.md",
+    "sha256": "ea510c0823ed5ab47a3832bcf9757f1bc7bc9fcdb70bf2df95eee25fdedfa746",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v3.0/QA_Security_Automation_V3_Instruction.md",
+    "sha256": "10623a433b861fc9a0cbccb38b3c73a46b42a939bd6a964332d04a265a18c38c",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v3.0/QA_Security_Automation_V3_Official_Guide.pdf",
+    "sha256": "fb06b5efcecc7c0d54f3dbc74366d7e63663895ce4b1ae4517508421ae2b9d70",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v3.0/QA_Security_Automation_V3_Official_Guide.txt",
+    "sha256": "a5520975a88c5b4c22ed54aba5b2c1d14d111a501e1069a628613623bc30e64e",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  },
+  {
+    "path": "v3.1/jyl-qas-v3.1.0.zip",
+    "sha256": "e85f89c502263fed57940a22020988d77a145672b659ba494387d21cc1d4b67c",
+    "source": "Recovered original attachment; PDF txt files are extracted text, not original layout"
+  }
+]
