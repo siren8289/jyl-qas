@@ -57,6 +57,9 @@ python3 setup.py --target /absolute/path/to/my-project
 
 **설치 후 제공받은 Excel의 사본을 `qa/master_test_sheet.xlsx`에 놓으세요.** 로컬 커밋·푸시는 허용되며, CI 통과에는 실제 테스트 매핑이 필요합니다.
 
+> [!WARNING]
+> **주의:** `qa/master_test_sheet.xlsx`를 폴더에 넣지 않으면, 기존 `qa/input/testcases.tsv`가 남아 있는 프로젝트(또는 본 저장소)에서는 실행기가 **TSV 입력으로 자동 전환해 검증**합니다. (두 파일이 모두 없으면 Excel 파일을 배치하라는 오류로 중단됩니다.) Excel 기준으로 검증하려면 반드시 `qa/master_test_sheet.xlsx`를 먼저 배치하세요.
+
 > qa-policy.md를 읽고 Excel에 프로젝트 TC를 작성한 뒤, qa/config/test_map.json에 Excel ID별 독립 A/B 검증을 연결해 주세요. 입력 TSV는 만들지 마세요. 실행 후 미실행 항목과 남은 위험을 구분해 보고해 주세요.
 
 기존 정책·실행기·Hook과 충돌하면 설치가 중단됩니다. 기존 LICENSE는 보존됩니다. 에이전트 지침은 동작을 유도하며, 실행 강제는 Hook·감시·CI가 담당합니다. 모든 AI 제품의 자동 인식을 보장하지 않습니다.
@@ -73,7 +76,7 @@ python3 qa/scripts/watch.py     # 파일 변경 후 자동 실행, Ctrl+C 종료
 ### Excel 입력과 실행 명령
 
 1. 제공받아 다운로드한 양식의 사본을 `qa/master_test_sheet.xlsx`에 놓습니다. `Test_Cases` 시트의 6열(ID·분류·목적·절차·기대 결과·결과)은 그대로 두고 이 프로젝트에 맞게 TC를 작성합니다. 실행 전 결과 칸을 비워두지 말고 `NOT_RUN`으로 입력합니다.
-2. 실행기는 Excel에 있는 행만 TC로 읽습니다. 입력 TSV의 작성이나 ID 이중 등록은 필요 없습니다. 기존 프로젝트에 TSV가 있더라도 Excel을 놓으면 읽지 않습니다. Excel이 없을 때만 과거 TSV 전용 프로젝트를 호환 모드로 실행합니다.
+2. 실행기는 Excel에 있는 행만 TC로 읽습니다. 입력 TSV의 작성이나 ID 이중 등록은 필요 없습니다. 기존 프로젝트에 `qa/input/testcases.tsv`가 있더라도 Excel을 놓으면 TSV는 읽지 않습니다. **반대로 `qa/master_test_sheet.xlsx`를 넣지 않으면 기존 `qa/input/testcases.tsv`가 있을 때 호환 모드로 TSV 자동 검증이 수행되므로**, Excel 기반 검증을 원한다면 반드시 `qa/master_test_sheet.xlsx`를 배치해야 합니다. (Excel과 TSV가 모두 없으면 실행이 차단됩니다.)
 3. `qa/config/test_map.json`에는 Excel ID별 A/B 명령을 연결합니다. 필요하면 같은 항목의 `metadata`에 `REQUIREMENT_ID`, `FEATURE_ID`, `AREA`, `SECTION`을 적습니다. 명령 미연결은 `NOT_RUN`, 영역 미지정은 `unclassified`로 기록합니다. A/B는 같은 TC의 독립 검증 두 경로입니다.
 4. 실행하면 `Test_Cases`의 결과 칸만 갱신합니다. 기존 시트·열·서식과 Summary 수식은 유지합니다. 요약 수치는 Excel에서 파일을 열어 재계산합니다. FAIL/ERROR는 `fail.md`에, PASS가 아닌 결과는 `risk.md`에도 기록합니다. `risks.tsv`는 별도 등록부이며 미해결 HIGH·CRITICAL은 게이트에만 반영합니다.
 
