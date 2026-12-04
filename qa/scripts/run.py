@@ -7,6 +7,14 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from xml.sax.saxutils import escape
+from xml.etree.ElementTree import ParseError
+
+try:
+    from excel_tc import layout, updated_xlsx
+except ModuleNotFoundError:
+    # Also support loading run.py by file path from a test harness.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from excel_tc import layout, updated_xlsx
 
 AREAS = ('01_unit_integration','02_web_api','03_security_quality','04_infra_deploy')
 FIELDS = 'RUN_ID TC_ID FEATURE_ID REQUIREMENT_ID STARTED_AT FINISHED_AT TOOL_A COMMAND_A STATUS_A TOOL_B COMMAND_B STATUS_B FINAL_STATUS EXPECTED_RESULT ACTUAL_RESULT LOG_PATH SCREENSHOT_PATH TRACE_PATH GIT_SHA CODE_FILE FUNCTION LINE_NUMBER ISSUE_ID RISK_ID'.split()
@@ -48,6 +56,7 @@ def execute(spec, root, evidence, label):
         output=p.stdout+'\n'+p.stderr
         # Explicit assertion receipt; a successful exit alone is insufficient.
         receipt=json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+        if not isinstance(receipt,dict): raise ValueError('receipt must be a JSON object')
         count=receipt.get('assertions',0)
         if type(count) is not int or count<=0 or type(receipt.get('passed')) is not bool:
             detail='Missing positive assertion count / boolean passed receipt'
@@ -59,9 +68,10 @@ def execute(spec, root, evidence, label):
     log=evidence/f'{label}.log'; atomic(log,redact(output+'\n'+detail)); return status,detail,str(log.relative_to(root))
 
 def final(a,b):
-    for s in ('FAIL','ERROR','BLOCKED','NOT_RUN','SKIPPED'):
+    if a == b == 'PASS': return 'PASS'
+    for s in ('FAIL','ERROR','BLOCKED','NOT_RUN'):
         if s in (a,b): return s
-    return 'PASS'
+    return 'ERROR'
 
 def workbook(path, sheets):
     # Minimal valid OOXML, inline strings prevent spreadsheet formula injection.
@@ -97,19 +107,29 @@ def report(root, rows, cases):
         folder=root/'qa/results'/area/section/day
         selected=[r for r in all_rows if r['STARTED_AT'].startswith(day) and r['TC_ID'] in lookup and lookup[r['TC_ID']]['AREA']==area and lookup[r['TC_ID']]['SECTION']==section]
         atomic(folder/'results.tsv',tsv(selected,FIELDS))
-        for name,predicate in [('pass',lambda r:r['FINAL_STATUS']=='PASS'),('fail',lambda r:r['FINAL_STATUS'] in ('FAIL','ERROR')),('risk',lambda r:r['FINAL_STATUS']!='PASS')]:
+        for name,predicate in [('pass',lambda r:r['FINAL_STATUS']=='PASS'),('fail',lambda r:any(r[k] in ('FAIL','ERROR') for k in ('FINAL_STATUS','STATUS_A','STATUS_B'))),('risk',lambda r:r['FINAL_STATUS']!='PASS')]:
             lines=[f'# {name.upper()}\n\nCopyright (c) 2026 Jung Ye Lim. All rights reserved.\n']
             for r in filter(predicate,selected): lines.append(f"\n## {r['RUN_ID']} / {r['TC_ID']}\n- 상태: {r['FINAL_STATUS']} (A={r['STATUS_A']}, B={r['STATUS_B']})\n- 기대: {r['EXPECTED_RESULT']}\n- 실제: {r['ACTUAL_RESULT']}\n- 증거: {r['LOG_PATH']}\n- 원인: UNKNOWN (원본 로그 확인 후 확정)\n- 재현: 등록된 COMMAND_A / COMMAND_B 실행\n")
             atomic(folder/f'{name}.md','\n'.join(lines))
-        workbook(folder/'test_sheet.xlsx',{'Results':[FIELDS]+[[r[k] for k in FIELDS] for r in selected],'Metadata':[['Framework','JYL-QAS 3.2.0'],['Author','Jung Ye Lim'],['Copyright','All Rights Reserved']]})
-    latest={r['TC_ID']:r for r in all_rows}
-    master=[FIELDS]+[[latest[c['TC_ID']][k] for k in FIELDS] if c['TC_ID'] in latest else [c['TC_ID'],'NOT_RUN'] for c in cases]
-    workbook(root/'qa/master_test_sheet.xlsx',{'All':master,'Metadata':[['Framework','JYL-QAS 3.2.0'],['Author','Jung Ye Lim'],['Copyright','All Rights Reserved']]})
+        workbook(folder/'test_sheet.xlsx',{'Results':[FIELDS]+[[r[k] for k in FIELDS] for r in selected],'Metadata':[['Framework','JYL-QAS 3.2.1'],['Author','Jung Ye Lim'],['Copyright','All Rights Reserved']]})
 
 def run(root):
     with lock(root):
         cases=read_tsv(root/'qa/input/testcases.tsv'); mapping=json.loads((root/'qa/config/test_map.json').read_text())
         if not cases: raise ValueError('No test cases: gate blocked')
+        master=root/'qa/master_test_sheet.xlsx'
+        if master.is_file():
+            _, _, excel=layout(master)
+            excel_ids=set(excel); tsv_ids={c['TC_ID'] for c in cases}
+            if excel_ids != tsv_ids:
+                raise ValueError('Excel/TSV TC_ID mismatch. Excel only: '
+                    + ', '.join(sorted(excel_ids-tsv_ids)) + '; TSV only: '
+                    + ', '.join(sorted(tsv_ids-excel_ids)))
+            # Excel owns the human-readable TC; TSV supplies detailed routing and traceability.
+            for c in cases:
+                record=excel[c['TC_ID']]
+                c.update(SCENARIO=record.purpose, STEPS=record.steps,
+                         EXPECTED_RESULT=record.expected)
         ids=[c['TC_ID'] for c in cases]
         if len(set(ids))!=len(ids): raise ValueError('Duplicate TC_ID')
         for c in cases:
@@ -126,7 +146,7 @@ def run(root):
                 sb,db,lb='ERROR','Independent path descriptions and distinct argv required','N/A'
             else: sb,db,lb=execute(b,root,evidence,c['TC_ID']+'-B')
             row={k:'N/A' for k in FIELDS}; row.update({k:c.get(k,'UNKNOWN') for k in ('TC_ID','FEATURE_ID','REQUIREMENT_ID','EXPECTED_RESULT','CODE_FILE','FUNCTION')})
-            row.update(RUN_ID=run_id,STARTED_AT=started,FINISHED_AT=now(),GIT_SHA=sha,STATUS_A=sa,STATUS_B=sb,FINAL_STATUS=final(sa,sb),ACTUAL_RESULT=da+'; '+db,LOG_PATH=la+'; '+lb,LINE_NUMBER='UNKNOWN')
+            row.update(RUN_ID=run_id,STARTED_AT=started,FINISHED_AT=now(),GIT_SHA=sha,STATUS_A=sa,STATUS_B=sb,FINAL_STATUS=final(sa,sb),ACTUAL_RESULT=redact(da+'; '+db),LOG_PATH=la+'; '+lb,LINE_NUMBER='UNKNOWN')
             for key,spec in [('A',a),('B',b)]: row['TOOL_'+key]=(spec or {}).get('tool','UNKNOWN'); row['COMMAND_'+key]=json.dumps((spec or {}).get('argv',[]))
             rows.append(row)
             # Save failures immediately, before proceeding to another TC.
@@ -134,6 +154,9 @@ def run(root):
             print(c['TC_ID'],row['FINAL_STATUS'],flush=True)
         risks=read_tsv(root/'qa/input/risks.tsv')
         high=[r for r in risks if r['SEVERITY'] in ('HIGH','CRITICAL') and r['STATUS']!='RESOLVED']
+        if master.is_file():
+            updated=updated_xlsx(master,rows)
+            if updated is not None: atomic(master, updated)
         passed=all(r['FINAL_STATUS']=='PASS' for r in rows) and not high
         atomic(root/'qa/latest.json',json.dumps({'run_id':run_id,'git_sha':sha,'gate':'PASS' if passed else 'FAIL','open_high_critical':len(high),'results':rows},ensure_ascii=False,indent=2))
         print('Quality Gate:', 'PASS' if passed else 'FAIL'); return 0 if passed else 1
@@ -141,4 +164,11 @@ def run(root):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(); parser.add_argument('--root',type=Path,default=Path(__file__).resolve().parents[2]); args=parser.parse_args()
     try: sys.exit(run(args.root.resolve()))
-    except (OSError,ValueError,KeyError,RuntimeError) as e: print('Quality Gate: ERROR:',redact(str(e)),file=sys.stderr); sys.exit(2)
+    except (OSError,ValueError,KeyError,RuntimeError,ParseError,zipfile.BadZipFile) as e:
+        detail=redact(str(e))
+        try:
+            atomic(args.root/'qa/results'/AREAS[0]/'runner'/now()[:10]/'fail.md',
+                   '# FAIL\n\n- 상태: ERROR\n- 실제: '+detail+'\n')
+        except OSError:
+            pass
+        print('Quality Gate: ERROR:',detail,file=sys.stderr); sys.exit(2)

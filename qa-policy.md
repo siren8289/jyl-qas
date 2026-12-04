@@ -89,7 +89,7 @@ project/
 
 정확한 결과 경로: `qa/results/{area}/{section}/{YYYY-MM-DD}/`. 실제 관련 TC가 실행된 영역·섹션만 날짜 폴더를 생성한다. Skill 위치는 AI 환경에 맞게 조정한다.
 
-- master_test_sheet.xlsx: QA 루트 유일의 전체 최신 현황 Excel, 영역·섹션별 집계.
+- master_test_sheet.xlsx: 제공된 6열 입력·제출 양식. 실행 후 Test_Cases 탭의 결과 칸만 갱신하고 다른 탭·수식은 보존한다. Excel 원본 배포나 공개 업로드는 자료 이용 조건을 따른다.
 - testcases.tsv: TC 정의 원본. test_map.json: 실제 명령 매핑.
 - test_sheet.xlsx: 날짜·영역·섹션별 상세 결과.
 - pass.md: 검증 목적, 두 도구, 기대/실제 결과, 증거.
@@ -108,11 +108,12 @@ project/
 | BLOCKED | 선행 환경/의존성/요구사항 문제로 검증 불가 |
 | ERROR | 도구 실행/설정/결과 수집 오류 |
 | NOT_RUN | 테스트 코드/매핑 부재 등으로 미실행 |
-| SKIPPED | 명시적 제외, 사유 및 승인 주체 기록; 필수 검사는 PASS 불가 |
 
 종료 코드만으로 통과 판정하지 않고 필수 단언 실행과 결과를 확인한다. RISK는 실행 상태와 별개 위험 등록부. 심각도는 CRITICAL(중대 침해·데이터 손실·서비스 마비), HIGH(핵심 기능 장애·권한 위반·중요 정합성 훼손), MEDIUM(일부 기능·사용자 경험 영향), LOW(제한적 영향·개선 필요)로 구분한다.
 
 위험 필드: RISK_ID, FEATURE_ID, RELATED_TC_ID, SEVERITY, LIKELIHOOD, IMPACT, DESCRIPTION, ROOT_CAUSE, RECOMMENDATION, OWNER, STATUS, DETECTED_AT, RESOLVED_AT. 원인 후보와 확정 원인을 구분한다.
+
+risks.tsv는 별도 위험 등록부다. 미해결 HIGH·CRITICAL을 최종 게이트에 반영하지만 등록부를 risk.md에 복사하지 않는다. FAIL/ERROR는 fail.md에, PASS가 아닌 결과는 risk.md에 기록한다. 로컬 커밋·푸시는 실패 증거 저장도 허용하며, 엄격한 합격 판정은 CI와 PR/배포에서 적용한다.
 
 ## 7. Evidence & Traceability
 RUN_ID, TC_ID, FEATURE_ID, REQUIREMENT_ID, STARTED_AT, FINISHED_AT(KST), TOOL_A/B, COMMAND_A/B, STATUS_A/B, FINAL_STATUS, EXPECTED_RESULT, ACTUAL_RESULT, LOG_PATH, SCREENSHOT_PATH, TRACE_PATH, GIT_SHA, CODE_FILE, FUNCTION, LINE_NUMBER, ISSUE_ID, RISK_ID를 기록한다. 확인 불가능한 코드 위치는 UNKNOWN, 해당 없는 증거 유형은 N/A(필요 시 사유). 존재하지 않는 증거를 생성했다고 보고하지 않는다. 인증정보, 토큰, 비밀키, 개인정보를 로그에 남기지 않는다.
@@ -130,7 +131,7 @@ RUN_ID, TC_ID, FEATURE_ID, REQUIREMENT_ID, STARTED_AT, FINISHED_AT(KST), TOOL_A/
 ## 9. Quality Gate & Report
 완료 조건: 요구사항 및 영향 분석, 원자적 TC 등록, 실제 테스트·명령 연결, 두 독립 검증 경로의 실행 증거와 모든 필수 단언 PASS, 회귀 PASS, 5개 결과 파일과 전체 Excel 반영, append-only 이력 보존, 미해결 HIGH/CRITICAL 위험 없음, PR/배포 시 필수 CI 통과. 자동화 자체의 완료 조건은 Hook/감시 작동, Actions 실제 실행, 실패 병합 차단, 배포 차단, 영속 이력 보존 확인까지 포함한다.
 
-작업 종료 보고(한국어): Framework/Version, RUN_ID, Git SHA, 변경 기능, 신규·수정 TC 수, 영역별 실행 개수, A/B 개별 상태, PASS/FAIL/BLOCKED/ERROR/NOT_RUN/SKIPPED 수, 미해결 RISK, 파일·증거 경로, Quality Gate 및 완료/미완료. 미달 항목은 완료가 아닌 미완료로 명시한다.
+작업 종료 보고(한국어): Framework/Version, RUN_ID, Git SHA, 변경 기능, 신규·수정 TC 수, 영역별 실행 개수, A/B 개별 상태, PASS/FAIL/BLOCKED/ERROR/NOT_RUN 수, 미해결 RISK, 파일·증거 경로, Quality Gate 및 완료/미완료. 미달 항목은 완료가 아닌 미완료로 명시한다.
 
 ## 10. Attribution
 프레임워크 전용 정책, 직접 작성한 실행 스크립트·테스트 템플릿, 보고서, Excel Metadata 및 배포 문서에 JYL-QAS V3.1, Copyright © 2026 Jung Ye Lim, GitHub 및 LICENSE 정보를 유지한다. 기존 프로젝트와 제3자 코드의 저작권 및 라이선스를 변경하지 않는다. 버전 변경 이력을 관리한다.

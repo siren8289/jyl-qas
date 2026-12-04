@@ -1,8 +1,8 @@
-# JYL-QAS 3.2.0
+# JYL-QAS 3.2.1
 
 **정예림 (Jung Ye Lim)의 QA & Security Automation Standard**
 
-이전 버전 원문 보관 + Python 표준 라이브러리로 실행하는 QA 설치본입니다. 정책은 V3.1을 유지하고 실행 도구를 3.2.0으로 추가했습니다. Copyright © 2026 Jung Ye Lim. All Rights Reserved.
+이전 버전 원문 보관 + Python 표준 라이브러리로 실행하는 QA 설치본입니다. 정책은 V3.1을 유지하고 실행 도구는 3.2.1입니다. Copyright © 2026 Jung Ye Lim. All Rights Reserved.
 
 ## 버전별 자료
 
@@ -46,7 +46,7 @@ python3 setup.py --self
 python3 setup.py --target /absolute/path/to/my-project
 ```
 
-대상 프로젝트가 아직 Git 저장소가 아니면 먼저 대상 폴더에서 `git init`을 실행합니다. Git 없이 파일만 설치하려면 `--no-hooks`를 추가합니다. 공백이 있는 경로는 따옴표로 감싸세요.
+대상 프로젝트가 아직 Git 저장소가 아니면 먼저 대상 폴더에서 `git init`을 실행합니다. 로컬 안내 Hook 없이 파일만 설치하려면 `--no-hooks`를 추가합니다. 공백이 있는 경로는 따옴표로 감싸세요.
 
 설치 내용:
 
@@ -55,7 +55,7 @@ python3 setup.py --target /absolute/path/to/my-project
 - 실행기·변경 감시기·4영역 TC 초안·위험 등록부
 - `pre-commit`·`pre-push` Hook 및 GitHub Actions
 
-**설치 직후에는 4영역 TC가 NOT_RUN이며 게이트가 차단됩니다.** AI 에이전트에 아래 문장을 전달해 실제 프로젝트 테스트를 연결하세요.
+**설치 직후 4영역 기본 TC는 NOT_RUN입니다. 로컬 커밋·푸시는 허용되며, CI 통과에는 실제 테스트 매핑이 필요합니다.** AI 에이전트에 아래 문장을 전달해 실제 프로젝트 테스트를 연결하세요.
 
 > qa-policy.md를 읽고 실제 요구사항과 변경 범위를 분석해 주세요. qa/input/testcases.tsv의 4영역 초안을 원자적 TC로 구체화하고, qa/config/test_map.json에 독립된 A/B 검증을 연결해 주세요. qa/scripts/run.py를 실행하고 미실행 항목과 남은 위험을 구분해 보고해 주세요.
 
@@ -70,9 +70,16 @@ python3 qa/scripts/run.py       # 전체 회귀 및 이중 검증
 python3 qa/scripts/watch.py     # 파일 변경 후 자동 실행, Ctrl+C 종료
 ```
 
-Hook은 commit/push 전에 전체 검사를 실행합니다. 감시는 실행 중인 동안만 작동합니다. 신규 TC의 의미와 기대 결과는 AI/개발자가 요구사항을 근거로 설계해야 합니다. 이 도구가 임의로 TC를 생성하지 않습니다.
+### Excel, TSV, 실행 명령의 관계
 
-출력: `qa/master_test_sheet.xlsx`, `qa/results/{area}/{section}/{KST-date}/`의 Excel·pass.md·fail.md·risk.md·results.tsv, `qa/history/execution_log.tsv`, 원본 로그. 같은 날 재실행해도 RUN_ID와 과거 이력이 유지됩니다.
+1. 제공받아 다운로드한 양식의 사본을 `qa/master_test_sheet.xlsx`에 놓습니다. `Test_Cases` 시트의 6열(ID·분류·목적·절차·기대 결과·결과)은 그대로 두고 이 프로젝트에 맞게 TC를 작성합니다. 실행 전 결과 칸을 비워두지 말고 `NOT_RUN`으로 입력합니다.
+2. 실행용 `qa/input/testcases.tsv`에는 Excel과 같은 TC ID를 등록하고 요구사항 ID·기능 ID·검증 영역·섹션 등 상세 정보를 붙입니다. TSV가 Excel을 직접 읽는 게 아니라 **Python 실행기가 Excel과 TSV를 읽어 같은 TC ID로 연결**합니다. Excel이 있으면 목적·절차·기대 결과는 Excel의 값을 사용합니다. ID가 다르면 통과 처리하지 않습니다. 기존 TSV 전용 복사본은 Excel 없이도 사용할 수 있으며 그때는 Master Excel을 만들지 않습니다.
+3. `qa/config/test_map.json`에 TC별 A/B 실행 명령을 연결합니다. A/B는 서로 다른 두 TC가 아니라 **한 TC의 독립 검증 두 경로**예요. TSV의 COMMAND 열에 중복 입력할 필요는 없습니다.
+4. 실행하면 `Test_Cases`의 결과 칸만 갱신합니다. 기존 시트·열·서식과 Summary 수식은 유지합니다. 요약 수치는 Excel에서 파일을 열어 재계산합니다. FAIL/ERROR는 `fail.md`에, PASS가 아닌 결과는 `risk.md`에도 기록합니다. `risks.tsv`는 별도 등록부이며 미해결 HIGH·CRITICAL은 게이트에만 반영합니다.
+
+감시는 실행 중인 동안만 작동합니다. 로컬 Hook은 안내만 하고 결과 파일을 바꾸거나 커밋·푸시를 차단하지 않습니다. 검증은 스테이징 전에 수동 실행하거나 감시를 이용하세요. 이전 버전 Hook이 남아 있으면 새 설치 명령을 다시 실행해 JYL-QAS 관리 Hook을 갱신합니다.  신규 TC의 의미와 기대 결과는 AI/개발자가 요구사항을 근거로 설계해야 합니다. 이 도구가 임의로 TC를 생성하지 않습니다.
+
+출력: 제공 양식이 있는 경우 해당 Excel의 결과 칸, `qa/results/{area}/{section}/{KST-date}/`의 Excel·pass.md·fail.md·risk.md·results.tsv, `qa/history/execution_log.tsv`, 원본 로그. 같은 날 재실행해도 RUN_ID와 과거 이력이 유지됩니다.
 
 A/B 중 FAIL·ERROR·BLOCKED·NOT_RUN이 있거나 미해결 HIGH/CRITICAL 위험이 있으면 종료 코드가 0이 아닙니다. 명령 성공만으로 PASS를 기록하지 않습니다. 단언 결과 JSON이 필요합니다. [연결 규약](docs/ADAPTERS.md)을 확인하세요.
 
@@ -81,6 +88,8 @@ A/B 중 FAIL·ERROR·BLOCKED·NOT_RUN이 있거나 미해결 HIGH/CRITICAL 위�
 설치된 프로젝트를 GitHub에 올리면 push/PR/수동 실행 시 `JYL-QAS / quality-gate`가 실행됩니다. 실패해도 결과를 Actions Artifact로 90일 보관합니다. 장기 보존은 만료 전에 별도 보관해야 합니다. 다른 CI 실행의 이력은 각각의 Artifact에 있으며 자동 합쳐지지 않습니다.
 
 Settings → Branches 또는 Rulesets에서 `quality-gate`를 필수 검사로 지정해야 서버에서 병합을 차단합니다. 배포 workflow에는 이 검사를 `needs`로 연결하세요. 파일 설치만으로 원격 보호 설정이나 배포 차단이 활성화되지는 않습니다.
+
+팀 저장소에는 확인한 결과 MD·TSV·팀 결과 Excel을 커밋하고 README에서 링크할 수 있습니다. 원본 제공 양식 그대로의 재게시와 고객 정보·토큰·내부 데이터를 포함한 자료 공개는 금지합니다. 자동 수집한 원본 로그는 기본 제외되므로 필요한 증거만 별도로 익명화해 제출하거나 허용된 Actions Artifact 링크를 사용하세요. 기존 프로젝트에 상위 경로/전역 ignore가 있으면 `git check-ignore -v <파일>`로 확인하세요.
 
 ## 제거 및 한계
 

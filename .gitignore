@@ -2,6 +2,4 @@ __pycache__/
 *.pyc
 qa/.run.lock
 qa/latest.json
-qa/results/
-qa/history/
-qa/master_test_sheet.xlsx
+qa/results/**/evidence/

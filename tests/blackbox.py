@@ -22,12 +22,24 @@ try:
         hist=root/'qa/history/execution_log.tsv'; first=hist.read_text(); check(len(list(csv.DictReader(io.StringIO(first),delimiter='\t')))==2)
         mapping.write_text(json.dumps({'BOX-001':{'A':a,'B':a}})); check(run(root).returncode==1); check(hist.read_text().startswith(first))
         mapping.write_text(json.dumps({'BOX-001':{'A':a,'B':b}})); (root/'qa/input/risks.tsv').write_text('RISK_ID\tSEVERITY\tSTATUS\nR-1\tHIGH\tOPEN\n'); check(run(root).returncode==1)
-        with zipfile.ZipFile(root/'qa/master_test_sheet.xlsx') as z: check('xl/workbook.xml' in z.namelist())
+        check(not (root/'qa/master_test_sheet.xlsx').exists())
         (root/'qa/input/risks.tsv').write_text('RISK_ID\tSEVERITY\tSTATUS\n'); fail=spec({'assertions':1,'passed':False},'negative'); mapping.write_text(json.dumps({'BOX-001':{'A':fail}})); check(run(root).returncode==1); check(json.loads((root/'qa/latest.json').read_text())['results'][0]['FINAL_STATUS']=='FAIL')
         # Installer: preserves host files and does not create false PASS cases.
         target=root/'target'; subprocess.run(['git','init','-q',str(target)],check=True); (target/'LICENSE').write_text('HOST LICENSE'); (target/'AGENTS.md').write_text('HOST RULES\n')
         p=subprocess.run([sys.executable,str(ROOT/'setup.py'),'--target',str(target)],capture_output=True,text=True); check(p.returncode==0); check((target/'LICENSE').read_text()=='HOST LICENSE'); check((target/'AGENTS.md').read_text().startswith('HOST RULES'))
-        check(subprocess.run(['sh',str(target/'.git/hooks/pre-commit')],cwd=target,capture_output=True).returncode!=0)
+        # CI still fails, but local commits and pushes can preserve failing evidence.
+        p=subprocess.run([sys.executable,str(target/'qa/scripts/run.py')],cwd=target,capture_output=True)
+        check(p.returncode==1)
+        report=next((target/'qa/results').rglob('risk.md'))
+        for rel in [str(report.relative_to(target)), 'qa/history/execution_log.tsv', 'qa/master_test_sheet.xlsx']:
+            check(subprocess.run(['git','check-ignore','-q',rel],cwd=target).returncode==1)
+        check(subprocess.run(['git','check-ignore','-q','qa/results/a/b/c/evidence/d/raw.log'],cwd=target).returncode==0)
+        bare=root/'remote.git'
+        subprocess.run(['git','init','--bare','-q',str(bare)],check=True)
+        subprocess.run(['git','remote','add','origin',str(bare)],cwd=target,check=True)
+        subprocess.run(['git','add','.'],cwd=target,check=True)
+        check(subprocess.run(['git','-c','user.name=QA','-c','user.email=qa@example.test','commit','-qm','retain test evidence'],cwd=target,capture_output=True).returncode==0)
+        check(subprocess.run(['git','push','origin','HEAD:refs/heads/evidence'],cwd=target,capture_output=True).returncode==0)
         check((target/'.agents/skills/jyl-qas/SKILL.md').exists())
     print(json.dumps({'assertions':count,'passed':True}))
 except Exception:
