@@ -1,10 +1,11 @@
+# JYL-QAS GitHub Actions CI 품질 게이트 워크플로
 name: JYL-QAS
 on:
-  push:
-  pull_request:
-  workflow_dispatch:
+  push:              # 브랜치 푸시 시 자동 실행
+  pull_request:      # PR 생성·갱신 시 자동 실행
+  workflow_dispatch: # GitHub 웹 UI에서 수동 실행 허용
 permissions:
-  contents: read
+  contents: read     # 최소 권한 원칙: 저장소 읽기 권한만 부여
 jobs:
   quality-gate:
     name: quality-gate
@@ -14,8 +15,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # 결정적 이중 검증 실행: PASS가 아니거나 미해결 HIGH/CRITICAL 위험이 있으면 0이 아닌 종료 코드로 CI 실패 처리
       - name: Execute dual verification and quality gate
         run: python qa/scripts/run.py
+      # 게이트 실패 시에도 실행 결과·이력·Excel 증거를 90일간 Actions Artifact로 보존
       - name: Preserve evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
