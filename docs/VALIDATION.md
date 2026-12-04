@@ -1,12 +1,12 @@
-# 3.2.1 검증 현황
+# 3.2.2 검증 현황
 
 Copyright (c) 2026 Jung Ye Lim. All rights reserved.
 
 ## 실제 확인한 항목
 
-- 단위 검사 10개와 별도 프로세스 계약 검사 21개. 프레임워크 진입점 `python qa/scripts/run.py`의 QAS-001 게이트 PASS.
+- 단위 검사 10개와 별도 프로세스 계약 검사 26개. 프레임워크 진입점 `python qa/scripts/run.py`의 QAS-001 게이트 PASS.
 - 제공된 34행·6열 Excel 사본에서 PASS/ERROR 두 결과 셀만 갱신. Summary 수식과 나머지 워크시트·서식은 보존. 상태가 동일한 재실행에서는 Excel 파일을 다시 쓰지 않음.
-- Excel과 TSV의 ID 불일치 시 Excel은 변경하지 않고 실행 오류 MD 생성. TC 오류는 영역별 fail.md에 기록. 위험 등록부 항목은 risk.md에 복제하지 않음.
+- Excel 입력 모드에서 TSV 없이 실행하며, 깨진 레거시 TSV가 남아 있어도 읽지 않음. TC 오류는 영역별 fail.md에 기록. 위험 등록부 항목은 risk.md에 복제하지 않음.
 - 설치된 테스트 프로젝트에서 NOT_RUN으로 CLI 게이트가 실패한 상태로 결과를 커밋하고 로컬 테스트용 원격 저장소로 푸시. 실제 사용자 저장소의 권한·브랜치 보호 규칙은 별도.
 - 결과 MD/TSV 및 Excel 경로는 추적 가능, 원본 로그 경로는 기본 제외.
 

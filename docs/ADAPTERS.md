@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 Jung Ye Lim. All rights reserved.
 
-`qa/config/test_map.json` 키는 `testcases.tsv`의 TC_ID입니다. 각 A/B 경로에 tool, independence, argv, timeout(초)을 적습니다. `{python}`은 현재 Python 실행 파일로 치환됩니다. 셸 연산자·파이프는 지원하지 않으므로 필요하면 별도 스크립트로 작성하세요.
+`qa/config/test_map.json` 키는 Excel Test_Cases 탭의 ID입니다. 입력 TSV는 필요 없습니다. 필요하면 같은 ID 항목에 `"metadata": {"AREA":"02_web_api","SECTION":"login","REQUIREMENT_ID":"REQ-1"}`을 지정합니다. 각 A/B 경로에 tool, independence, argv, timeout(초)을 적습니다. `{python}`은 현재 Python 실행 파일로 치환됩니다. 셸 연산자·파이프는 지원하지 않으므로 필요하면 별도 스크립트로 작성하세요.
 
 ```json
 {

@@ -1,5 +1,10 @@
 # Change Log
 
+## 3.2.2 — 2026-12-04 (Asia/Seoul)
+
+- Excel을 단일 TC 입력으로 사용합니다. Excel을 놓으면 실행기는 입력 TSV를 읽지 않습니다.
+- 실행 명령 및 선택 메타데이터는 test_map.json에 설정합니다. 이전 TSV 전용 프로젝트는 호환됩니다.
+
 ## 3.2.1 — 2026-12-04 (Asia/Seoul)
 
 - 기존 6열 Excel과 TSV를 TC ID로 연결하고 실행 후 Excel의 결과 셀만 갱신합니다.

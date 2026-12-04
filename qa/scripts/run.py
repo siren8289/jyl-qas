@@ -111,29 +111,38 @@ def report(root, rows, cases):
             lines=[f'# {name.upper()}\n\nCopyright (c) 2026 Jung Ye Lim. All rights reserved.\n']
             for r in filter(predicate,selected): lines.append(f"\n## {r['RUN_ID']} / {r['TC_ID']}\n- 상태: {r['FINAL_STATUS']} (A={r['STATUS_A']}, B={r['STATUS_B']})\n- 기대: {r['EXPECTED_RESULT']}\n- 실제: {r['ACTUAL_RESULT']}\n- 증거: {r['LOG_PATH']}\n- 원인: UNKNOWN (원본 로그 확인 후 확정)\n- 재현: 등록된 COMMAND_A / COMMAND_B 실행\n")
             atomic(folder/f'{name}.md','\n'.join(lines))
-        workbook(folder/'test_sheet.xlsx',{'Results':[FIELDS]+[[r[k] for k in FIELDS] for r in selected],'Metadata':[['Framework','JYL-QAS 3.2.1'],['Author','Jung Ye Lim'],['Copyright','All Rights Reserved']]})
+        workbook(folder/'test_sheet.xlsx',{'Results':[FIELDS]+[[r[k] for k in FIELDS] for r in selected],'Metadata':[['Framework','JYL-QAS 3.2.2'],['Author','Jung Ye Lim'],['Copyright','All Rights Reserved']]})
 
 def run(root):
     with lock(root):
-        cases=read_tsv(root/'qa/input/testcases.tsv'); mapping=json.loads((root/'qa/config/test_map.json').read_text())
-        if not cases: raise ValueError('No test cases: gate blocked')
         master=root/'qa/master_test_sheet.xlsx'
+        mapping_path=root/'qa/config/test_map.json'
+        mapping=json.loads(mapping_path.read_text(encoding='utf-8')) if mapping_path.is_file() else {}
+        if not isinstance(mapping,dict): raise ValueError('test_map.json must be an object keyed by TC_ID')
         if master.is_file():
             _, _, excel=layout(master)
-            excel_ids=set(excel); tsv_ids={c['TC_ID'] for c in cases}
-            if excel_ids != tsv_ids:
-                raise ValueError('Excel/TSV TC_ID mismatch. Excel only: '
-                    + ', '.join(sorted(excel_ids-tsv_ids)) + '; TSV only: '
-                    + ', '.join(sorted(tsv_ids-excel_ids)))
-            # Excel owns the human-readable TC; TSV supplies detailed routing and traceability.
-            for c in cases:
-                record=excel[c['TC_ID']]
-                c.update(SCENARIO=record.purpose, STEPS=record.steps,
-                         EXPECTED_RESULT=record.expected)
+            cases=[]
+            for tc_id, record in excel.items():
+                config=mapping.get(tc_id,{})
+                if not isinstance(config,dict): raise ValueError('Invalid test map entry: '+tc_id)
+                meta=config.get('metadata',{})
+                if not isinstance(meta,dict): raise ValueError('Invalid test metadata: '+tc_id)
+                cases.append(dict(TC_ID=tc_id, FEATURE_ID=str(meta.get('FEATURE_ID','UNKNOWN')),
+                    REQUIREMENT_ID=str(meta.get('REQUIREMENT_ID','UNKNOWN')),
+                    AREA=str(meta.get('AREA','unclassified')),
+                    SECTION=str(meta.get('SECTION','configuration')),
+                    CODE_FILE=str(meta.get('CODE_FILE','UNKNOWN')), FUNCTION=str(meta.get('FUNCTION','UNKNOWN')),
+                    SCENARIO=record.purpose, STEPS=record.steps, EXPECTED_RESULT=record.expected))
+        else:
+            legacy=root/'qa/input/testcases.tsv'
+            if not legacy.is_file():
+                raise ValueError('Place the six-column Excel template at qa/master_test_sheet.xlsx')
+            cases=read_tsv(legacy)  # Excel mode never reads TSV.
+        if not cases: raise ValueError('No test cases: gate blocked')
         ids=[c['TC_ID'] for c in cases]
         if len(set(ids))!=len(ids): raise ValueError('Duplicate TC_ID')
         for c in cases:
-            if c['AREA'] not in AREAS or not re.fullmatch(r'[A-Za-z0-9_-]+',c['SECTION']) or not re.fullmatch(r'[A-Za-z0-9_-]+',c['TC_ID']): raise ValueError('Invalid area/section/TC_ID')
+            if c['AREA'] not in (*AREAS,'unclassified') or not re.fullmatch(r'[A-Za-z0-9_-]+',c['SECTION']) or not re.fullmatch(r'[A-Za-z0-9_-]+',c['TC_ID']): raise ValueError('Invalid area/section/TC_ID')
             if not c.get('EXPECTED_RESULT') or not c.get('REQUIREMENT_ID'): raise ValueError('Missing expected result / requirement')
         run_id=datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y%m%dT%H%M%S')+'-'+uuid.uuid4().hex[:10]
         sha=subprocess.run(['git','rev-parse','HEAD'],cwd=root,capture_output=True,text=True).stdout.strip() or 'UNKNOWN'
@@ -152,7 +161,8 @@ def run(root):
             # Save failures immediately, before proceeding to another TC.
             report(root,[row],cases)
             print(c['TC_ID'],row['FINAL_STATUS'],flush=True)
-        risks=read_tsv(root/'qa/input/risks.tsv')
+        risk_register=root/'qa/input/risks.tsv'
+        risks=read_tsv(risk_register) if risk_register.is_file() else []
         high=[r for r in risks if r['SEVERITY'] in ('HIGH','CRITICAL') and r['STATUS']!='RESOLVED']
         if master.is_file():
             updated=updated_xlsx(master,rows)

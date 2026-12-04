@@ -1,8 +1,8 @@
-# JYL-QAS 3.2.1
+# JYL-QAS 3.2.2
 
 **정예림 (Jung Ye Lim)의 QA & Security Automation Standard**
 
-이전 버전 원문 보관 + Python 표준 라이브러리로 실행하는 QA 설치본입니다. 정책은 V3.1을 유지하고 실행 도구는 3.2.1입니다. Copyright © 2026 Jung Ye Lim. All Rights Reserved.
+이전 버전 원문 보관 + Python 표준 라이브러리로 실행하는 QA 설치본입니다. 정책은 V3.1을 유지하고 실행 도구는 3.2.2입니다. Copyright © 2026 Jung Ye Lim. All Rights Reserved.
 
 ## 버전별 자료
 
@@ -52,12 +52,12 @@ python3 setup.py --target /absolute/path/to/my-project
 
 - `AGENTS.md`·`CLAUDE.md`에 정책 추가, 기존 내용 보존
 - `qa-policy.md`, 공통 QA 지침, `.agents/skills/`·`.claude/skills/` 프로젝트별 연결
-- 실행기·변경 감시기·4영역 TC 초안·위험 등록부
+- 실행기·변경 감시기·실행 명령 설정·위험 등록부
 - `pre-commit`·`pre-push` Hook 및 GitHub Actions
 
-**설치 직후 4영역 기본 TC는 NOT_RUN입니다. 로컬 커밋·푸시는 허용되며, CI 통과에는 실제 테스트 매핑이 필요합니다.** AI 에이전트에 아래 문장을 전달해 실제 프로젝트 테스트를 연결하세요.
+**설치 후 제공받은 Excel의 사본을 `qa/master_test_sheet.xlsx`에 놓으세요.** 로컬 커밋·푸시는 허용되며, CI 통과에는 실제 테스트 매핑이 필요합니다.
 
-> qa-policy.md를 읽고 실제 요구사항과 변경 범위를 분석해 주세요. qa/input/testcases.tsv의 4영역 초안을 원자적 TC로 구체화하고, qa/config/test_map.json에 독립된 A/B 검증을 연결해 주세요. qa/scripts/run.py를 실행하고 미실행 항목과 남은 위험을 구분해 보고해 주세요.
+> qa-policy.md를 읽고 Excel에 프로젝트 TC를 작성한 뒤, qa/config/test_map.json에 Excel ID별 독립 A/B 검증을 연결해 주세요. 입력 TSV는 만들지 마세요. 실행 후 미실행 항목과 남은 위험을 구분해 보고해 주세요.
 
 기존 정책·실행기·Hook과 충돌하면 설치가 중단됩니다. 기존 LICENSE는 보존됩니다. 에이전트 지침은 동작을 유도하며, 실행 강제는 Hook·감시·CI가 담당합니다. 모든 AI 제품의 자동 인식을 보장하지 않습니다.
 
@@ -70,11 +70,11 @@ python3 qa/scripts/run.py       # 전체 회귀 및 이중 검증
 python3 qa/scripts/watch.py     # 파일 변경 후 자동 실행, Ctrl+C 종료
 ```
 
-### Excel, TSV, 실행 명령의 관계
+### Excel 입력과 실행 명령
 
 1. 제공받아 다운로드한 양식의 사본을 `qa/master_test_sheet.xlsx`에 놓습니다. `Test_Cases` 시트의 6열(ID·분류·목적·절차·기대 결과·결과)은 그대로 두고 이 프로젝트에 맞게 TC를 작성합니다. 실행 전 결과 칸을 비워두지 말고 `NOT_RUN`으로 입력합니다.
-2. 실행용 `qa/input/testcases.tsv`에는 Excel과 같은 TC ID를 등록하고 요구사항 ID·기능 ID·검증 영역·섹션 등 상세 정보를 붙입니다. TSV가 Excel을 직접 읽는 게 아니라 **Python 실행기가 Excel과 TSV를 읽어 같은 TC ID로 연결**합니다. Excel이 있으면 목적·절차·기대 결과는 Excel의 값을 사용합니다. ID가 다르면 통과 처리하지 않습니다. 기존 TSV 전용 복사본은 Excel 없이도 사용할 수 있으며 그때는 Master Excel을 만들지 않습니다.
-3. `qa/config/test_map.json`에 TC별 A/B 실행 명령을 연결합니다. A/B는 서로 다른 두 TC가 아니라 **한 TC의 독립 검증 두 경로**예요. TSV의 COMMAND 열에 중복 입력할 필요는 없습니다.
+2. 실행기는 Excel에 있는 행만 TC로 읽습니다. 입력 TSV의 작성이나 ID 이중 등록은 필요 없습니다. 기존 프로젝트에 TSV가 있더라도 Excel을 놓으면 읽지 않습니다. Excel이 없을 때만 과거 TSV 전용 프로젝트를 호환 모드로 실행합니다.
+3. `qa/config/test_map.json`에는 Excel ID별 A/B 명령을 연결합니다. 필요하면 같은 항목의 `metadata`에 `REQUIREMENT_ID`, `FEATURE_ID`, `AREA`, `SECTION`을 적습니다. 명령 미연결은 `NOT_RUN`, 영역 미지정은 `unclassified`로 기록합니다. A/B는 같은 TC의 독립 검증 두 경로입니다.
 4. 실행하면 `Test_Cases`의 결과 칸만 갱신합니다. 기존 시트·열·서식과 Summary 수식은 유지합니다. 요약 수치는 Excel에서 파일을 열어 재계산합니다. FAIL/ERROR는 `fail.md`에, PASS가 아닌 결과는 `risk.md`에도 기록합니다. `risks.tsv`는 별도 등록부이며 미해결 HIGH·CRITICAL은 게이트에만 반영합니다.
 
 감시는 실행 중인 동안만 작동합니다. 로컬 Hook은 안내만 하고 결과 파일을 바꾸거나 커밋·푸시를 차단하지 않습니다. 검증은 스테이징 전에 수동 실행하거나 감시를 이용하세요. 이전 버전 Hook이 남아 있으면 새 설치 명령을 다시 실행해 JYL-QAS 관리 Hook을 갱신합니다.  신규 TC의 의미와 기대 결과는 AI/개발자가 요구사항을 근거로 설계해야 합니다. 이 도구가 임의로 TC를 생성하지 않습니다.

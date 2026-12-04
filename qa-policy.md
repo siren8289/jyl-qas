@@ -46,11 +46,11 @@ No Test, No Completion. No Evidence, No PASS. No Silent Failure. No Unverified D
 
 제외 항목은 사유를 남긴다. 근거 없는 기대값·정책은 추측하지 않고 RISK로 등록한다. 단순히 ‘정상 동작 확인’이라는 기대 결과는 금지한다.
 
-TC 필수 필드: `TC_ID`, `FEATURE_ID`, `REQUIREMENT_ID`, `AREA`, `SECTION`, `SCENARIO`, `PRECONDITION`, `INPUT`, `STEPS`, `EXPECTED_RESULT`, `TOOL_A`, `COMMAND_A`, `TOOL_B`, `COMMAND_B`, `CODE_FILE`, `FUNCTION`, `RISK_LEVEL`(필요 시). 동일 TC의 ID는 재실행 시 유지한다.
+TC 원본은 6열 Excel이다. 실제 명령과 요구사항·기능 ID, 영역, 섹션 등 추적 정보는 같은 ID의 `qa/config/test_map.json` 항목에 등록한다. 동일 TC ID는 재실행 시 유지한다.
 
 ## 4. Development Lifecycle
 1. 변경 전 요구사항 및 영향 함수·API·DB·화면을 확인하고 기존 TC와 매핑한다.
-2. 신규 TC는 실행 이전에 `qa/input/testcases.tsv`에 생성한다. 기존 TC를 보존하고 필요한 TC만 추가·수정한다.
+2. 신규 TC는 실행 이전에 `qa/master_test_sheet.xlsx`의 Test_Cases 탭에 생성한다. 기존 TC를 보존하고 필요한 TC만 추가·수정한다.
 3. 기능과 함께 테스트 코드, 픽스처, 독립 검증 명령을 작성한다.
 4. 변경 범위의 1차·2차 검증을 실제로 실행하고 개별 상태·원본 로그·증거를 수집한다.
 5. FAIL/RISK 발견 시 코드를 다시 수정하기 전에 보고서와 이력을 저장하고 사용자에게 알린다. 승인 범위 내에서 수정한다.
@@ -69,7 +69,7 @@ project/
 ├── .github/workflows/qa.yml
 └── qa/
     ├── master_test_sheet.xlsx
-    ├── input/testcases.tsv
+    ├── input/testcases.tsv (이전 프로젝트 호환 전용)
     ├── config/test_map.json
     ├── scripts/
     ├── history/execution_log.tsv
@@ -90,7 +90,7 @@ project/
 정확한 결과 경로: `qa/results/{area}/{section}/{YYYY-MM-DD}/`. 실제 관련 TC가 실행된 영역·섹션만 날짜 폴더를 생성한다. Skill 위치는 AI 환경에 맞게 조정한다.
 
 - master_test_sheet.xlsx: 제공된 6열 입력·제출 양식. 실행 후 Test_Cases 탭의 결과 칸만 갱신하고 다른 탭·수식은 보존한다. Excel 원본 배포나 공개 업로드는 자료 이용 조건을 따른다.
-- testcases.tsv: TC 정의 원본. test_map.json: 실제 명령 매핑.
+- Excel이 TC 원본. test_map.json: 실제 명령과 선택 추적 정보. 입력 TSV는 과거 프로젝트 호환에만 사용.
 - test_sheet.xlsx: 날짜·영역·섹션별 상세 결과.
 - pass.md: 검증 목적, 두 도구, 기대/실제 결과, 증거.
 - fail.md: 입력, 재현 단계, 오류, 실패 위치, 원인 후보, 수정 및 재검증.
