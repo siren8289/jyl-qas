@@ -13,6 +13,7 @@
 | [V3.0](docs/versions/v3.0/) | 지침 MD, 공식문서 가이드, PoC 명세 | 4영역·원자적 TC·이중 검증 정책 |
 | [V3.1](docs/versions/v3.1/) | 기존 `jyl-qas-v3.1.0.zip` 원본 | 저작권·작성자·증거·완료 기준 정책 |
 | [V3.2](docs/versions/v3.2/) | 현재 저장소 설치/실행 도구 | 아래 명령으로 설치·검증 |
+| [V3.2.2 상세 변경점](3.2.2/) | 최초 7개 피드백 적용 결과, 설치·업데이트, 검증 범위 | Excel 기반 최신 설치 안내 |
 
 [변경 이력](CHANGELOG.md) · [출처 및 원본 SHA-256](docs/versions/manifest.json) · [정책](qa-policy.md) · [도구 연결](docs/ADAPTERS.md) · [검증 현황](docs/VALIDATION.md)
 
